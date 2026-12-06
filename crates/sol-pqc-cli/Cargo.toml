@@ -1,0 +1,15 @@
+[package]
+name = "sol-pqc-cli"
+description = "Offline CLI for Solana post-quantum backup-key commitments, recovery signing, and 1,232-byte MTU benchmarks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+hex = { workspace = true }
+serde_json = { workspace = true }
+sol-pqc-core = { workspace = true }
+
+[lints]
+workspace = true

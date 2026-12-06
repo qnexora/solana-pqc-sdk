@@ -1,0 +1,25 @@
+[package]
+name = "sol-pqc-core"
+description = "Pure-Rust post-quantum backup key commitment, recovery authorization, and 1,232-byte MTU analysis for Solana"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+aes-gcm = { workspace = true }
+argon2 = { workspace = true }
+bs58 = { workspace = true }
+ed25519-dalek = { workspace = true }
+fips204 = { workspace = true }
+fips205 = { workspace = true }
+fn-dsa = { workspace = true }
+hex = { workspace = true }
+rand_core = { workspace = true }
+serde = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+zeroize = { workspace = true }
+
+[lints]
+workspace = true
