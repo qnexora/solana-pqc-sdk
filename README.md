@@ -1,5 +1,9 @@
 # QNexora Solana Post-Quantum SDK (`solana-pqc-sdk`)
 
+[![CI](https://github.com/qnexora/solana-pqc-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/qnexora/solana-pqc-sdk/actions/workflows/ci.yml)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE-MIT)
+[![Unsafe Code: Denied](https://img.shields.io/badge/unsafe__code-deny-brightgreen.svg)](Cargo.toml)
+
 Pure-Rust (`#![deny(unsafe_code)]`) and WebAssembly (`wasm-bindgen`) open-source toolkit for **Solana post-quantum backup-key pre-registration, recovery authorization, and 1,232-byte IPv6 MTU engineering**.
 
 > **Engineering Honesty Notice:** Solana mainnet does **not** currently execute native post-quantum signature syscalls in production; Solana core teams are targeting **March 31, 2027** for pre-registered post-quantum asset protection (and *Quantumglow* consensus upgrades thereafter). This repository provides an offline, zero-`unsafe` Milestone 0 SDK, commitment format, WASM bindings, and empirical 1,232-byte MTU benchmarks ready for wallet and protocol integration.
