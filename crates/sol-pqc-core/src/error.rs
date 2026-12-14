@@ -23,4 +23,7 @@ pub enum SolPqcError {
 
     #[error("keystore encryption/decryption failed: {0}")]
     Keystore(String),
+
+    #[error("MTU chunk encoding/reassembly failed: {0}")]
+    Chunking(String),
 }

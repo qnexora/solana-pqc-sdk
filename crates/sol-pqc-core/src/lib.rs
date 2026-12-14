@@ -10,8 +10,10 @@
 //! - [`recovery`]: 32-byte SHA-256 on-chain backup-key commitments, domain-separated
 //!   recovery authorization signing/verification, and Argon2id + AES-256-GCM vaults.
 //! - [`mtu`]: Empirical Solana 1,232-byte MTU packet budget analysis and benchmarks.
+//! - [`chunk`]: 1,232-byte IPv6 MTU chunked recovery payload encoder & fail-closed reassembler.
 
 pub mod address;
+pub mod chunk;
 pub mod error;
 pub mod mtu;
 pub mod recovery;
