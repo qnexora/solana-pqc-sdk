@@ -2,6 +2,7 @@ use std::str::FromStr;
 
 use serde::Serialize;
 use sol_pqc_core::address::SolanaPubkey;
+use sol_pqc_core::chunk::encode_recovery_chunks;
 use sol_pqc_core::mtu::analyze_all_mtu;
 use sol_pqc_core::recovery::{PqcBackupCommitment, RecoveryAuthorization};
 use sol_pqc_core::scheme::{PqcPublicKey, PqcScheme, PqcSecretKey, generate_keypair};
@@ -100,6 +101,37 @@ pub fn verify_recovery_json(
 
     auth.verify_against_commitment(&expected)
         .map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+#[derive(Serialize)]
+struct WasmChunkSummary {
+    chunk_index: u16,
+    total_chunks: u16,
+    wire_bytes_len: usize,
+    wire_hex: String,
+}
+
+/// Encode a signed `RecoveryAuthorization` JSON into MTU-bounded (`<= 1,012 B`) Solana
+/// instruction wire chunks and return them as a JSON array.
+#[wasm_bindgen]
+pub fn chunk_recovery_json(authorization_json: &str) -> Result<String, JsValue> {
+    let auth: RecoveryAuthorization = serde_json::from_str(authorization_json)
+        .map_err(|e| JsValue::from_str(&format!("invalid authorization json: {e}")))?;
+    let chunks = encode_recovery_chunks(&auth).map_err(|e| JsValue::from_str(&e.to_string()))?;
+
+    let mut out = Vec::with_capacity(chunks.len());
+    for c in chunks {
+        let wire = c
+            .to_wire_bytes()
+            .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        out.push(WasmChunkSummary {
+            chunk_index: c.chunk_index,
+            total_chunks: c.total_chunks,
+            wire_bytes_len: wire.len(),
+            wire_hex: hex::encode(wire),
+        });
+    }
+    serde_json::to_string(&out).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
 /// Return the Solana 1,232-byte MTU analysis table as JSON.

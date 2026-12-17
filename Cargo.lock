@@ -555,6 +555,7 @@ dependencies = [
  "hex",
  "rand_core",
  "serde",
+ "serde_json",
  "sha2",
  "thiserror",
  "zeroize",

@@ -1,0 +1,59 @@
+{
+  "spec": "QNexora Solana PQC Backup Commitment & 1,232-Byte MTU Chunking Test Vectors (v1)",
+  "address_vectors": [
+    {
+      "id": "system_program_all_zeros",
+      "address": "11111111111111111111111111111111",
+      "valid_base58_32b": true,
+      "expected_hex": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "id": "invalid_base58_forbidden_chars",
+      "address": "0OIl1111111111111111111111111111",
+      "valid_base58_32b": false,
+      "expected_hex": null
+    },
+    {
+      "id": "too_short_base58",
+      "address": "1111111111111111",
+      "valid_base58_32b": false,
+      "expected_hex": null
+    },
+    {
+      "id": "empty_string",
+      "address": "",
+      "valid_base58_32b": false,
+      "expected_hex": null
+    }
+  ],
+  "commitment_vectors": [
+    {
+      "id": "fn_dsa_512_system_program_deterministic",
+      "solana_address": "11111111111111111111111111111111",
+      "scheme": "fn-dsa-512",
+      "pubkey_hex": "0102030405060708090a0b0c0d0e0f10",
+      "expected_commitment_hex": "0a605f7af251ab9825dbef656b65e6c618679b188403cc5275fd258f5419a893"
+    },
+    {
+      "id": "ml_dsa_44_system_program_deterministic",
+      "solana_address": "11111111111111111111111111111111",
+      "scheme": "ml-dsa-44",
+      "pubkey_hex": "0102030405060708090a0b0c0d0e0f10",
+      "expected_commitment_hex": "709827e373633d59f7e8c29975ab8a15d2a42274defba6ad3c3ccfa540f02352"
+    }
+  ],
+  "chunk_count_expectations": [
+    {
+      "scheme": "fn-dsa-512",
+      "expected_chunks": 2
+    },
+    {
+      "scheme": "ml-dsa-44",
+      "expected_chunks": 4
+    },
+    {
+      "scheme": "ml-dsa-65",
+      "expected_chunks": 6
+    }
+  ]
+}

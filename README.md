@@ -51,6 +51,9 @@ cargo run -p sol-pqc-cli -- keygen --scheme fn-dsa-512
 # Run an end-to-end offline recovery signing & commitment verification demo
 cargo run -p sol-pqc-cli -- demo-recovery --scheme ml-dsa-44
 
+# Run the 1,232-byte MTU chunking & out-of-order reassembly demo
+cargo run -p sol-pqc-cli -- chunk-demo --scheme ml-dsa-44
+
 # Reproduce local keygen / sign / verify latency benchmarks (release mode recommended)
 cargo run --release -p sol-pqc-cli -- benchmark --iterations 10
 ```

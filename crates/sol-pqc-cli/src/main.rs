@@ -3,6 +3,7 @@ use std::process::ExitCode;
 use std::str::FromStr;
 
 use sol_pqc_core::address::{SolanaClassicKeypair, SolanaPubkey};
+use sol_pqc_core::chunk::{ChunkReassembler, RecoveryChunk, encode_recovery_chunks};
 use sol_pqc_core::mtu::{
     AVAILABLE_PAYLOAD_BUDGET_BYTES, SOLANA_MAX_TX_BYTES, analyze_all_mtu, run_benchmark,
 };
@@ -34,6 +35,7 @@ USAGE:
     sol-pqc-cli keygen [--solana-address <BASE58>] [--scheme <fn-dsa-512|ml-dsa-44|ml-dsa-65|slh-dsa-128s>]
     sol-pqc-cli verify-commitment <SOLANA_BASE58> <SCHEME> <PUBKEY_HEX> <COMMITMENT_HEX>
     sol-pqc-cli demo-recovery [--scheme <SCHEME>]
+    sol-pqc-cli chunk-demo [--scheme <SCHEME>]
     sol-pqc-cli mtu-report [--json]
     sol-pqc-cli benchmark [--iterations <N>] [--json]
 "
@@ -45,6 +47,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "keygen" => cmd_keygen(&args[1..]),
         "verify-commitment" => cmd_verify_commitment(&args[1..]),
         "demo-recovery" => cmd_demo_recovery(&args[1..]),
+        "chunk-demo" => cmd_chunk_demo(&args[1..]),
         "mtu-report" => cmd_mtu_report(&args[1..]),
         "benchmark" => cmd_benchmark(&args[1..]),
         other => Err(format!(
@@ -179,6 +182,66 @@ fn cmd_demo_recovery(args: &[String]) -> Result<(), String> {
     );
     if !verified {
         return Err("recovery verification failed".into());
+    }
+    Ok(())
+}
+
+fn cmd_chunk_demo(args: &[String]) -> Result<(), String> {
+    let mut scheme_str = "ml-dsa-44".to_string();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--scheme" => {
+                i += 1;
+                scheme_str.clone_from(args.get(i).ok_or("--scheme requires a scheme name")?);
+            }
+            flag => return Err(format!("unexpected argument '{flag}'")),
+        }
+        i += 1;
+    }
+
+    let scheme = PqcScheme::from_str(&scheme_str).map_err(|e| e.to_string())?;
+    let src = SolanaClassicKeypair::generate().pubkey();
+    let dst = SolanaClassicKeypair::generate().pubkey();
+    let pqc = generate_keypair(scheme).map_err(|e| e.to_string())?;
+    let commitment = PqcBackupCommitment::derive(src, &pqc.public_key);
+    let auth = RecoveryAuthorization::create_signed(
+        src,
+        dst,
+        350_000_002,
+        &pqc.public_key,
+        &pqc.secret_key,
+    )
+    .map_err(|e| e.to_string())?;
+
+    let chunks = encode_recovery_chunks(&auth).map_err(|e| e.to_string())?;
+    let mut wire_packets = Vec::with_capacity(chunks.len());
+    for c in &chunks {
+        wire_packets.push(c.to_wire_bytes().map_err(|e| e.to_string())?);
+    }
+
+    // Reassemble in reverse (out-of-order) to demonstrate resilience.
+    let mut reassembler = ChunkReassembler::new();
+    for raw in wire_packets.iter().rev() {
+        let decoded = RecoveryChunk::from_wire_bytes(raw).map_err(|e| e.to_string())?;
+        reassembler.push(decoded).map_err(|e| e.to_string())?;
+    }
+    let restored = reassembler.finalize().map_err(|e| e.to_string())?;
+    let verified = restored
+        .verify_against_commitment(&commitment)
+        .map_err(|e| e.to_string())?;
+
+    let max_wire = wire_packets.iter().map(Vec::len).max().unwrap_or(0);
+    println!("PQC Scheme:              {scheme}");
+    println!("Solana MTU Payload Cap:  {AVAILABLE_PAYLOAD_BUDGET_BYTES} bytes (1,232 B IPv6 MTU)");
+    println!("Chunks Produced:         {}", wire_packets.len());
+    println!("Max Chunk Wire Size:     {max_wire} bytes");
+    println!(
+        "Out-of-Order Reassembly: {}",
+        if verified { "PASS" } else { "FAIL" }
+    );
+    if !verified {
+        return Err("chunked recovery verification failed".into());
     }
     Ok(())
 }
