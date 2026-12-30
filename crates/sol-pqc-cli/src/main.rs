@@ -259,12 +259,12 @@ fn cmd_mtu_report(args: &[String]) -> Result<(), String> {
         "Solana IPv6 MTU Limit: {SOLANA_MAX_TX_BYTES} B | Est. Payload Budget: {AVAILABLE_PAYLOAD_BUDGET_BYTES} B\n"
     );
     println!(
-        "| Scheme | PK (B) | Sig (B) | 32B Commit Tx (B) | Sig Fits 1 Tx? | PK+Sig (B) | Min Chunked Txs |"
+        "| Scheme | PK (B) | Sig (B) | 32B Commit Tx (B) | Sig Fits 1 Tx? | PK+Sig (B) | Raw Lower Bound | Encoded Chunks |"
     );
-    println!("| :--- | ---: | ---: | ---: | :---: | ---: | ---: |");
+    println!("| :--- | ---: | ---: | ---: | :---: | ---: | ---: | ---: |");
     for r in rows {
         println!(
-            "| {} | {} | {} | {} (fits: {}) | {} | {} | {} |",
+            "| {} | {} | {} | {} (fits: {}) | {} | {} | {} | {} |",
             r.scheme,
             r.public_key_bytes,
             r.signature_bytes,
@@ -281,8 +281,12 @@ fn cmd_mtu_report(args: &[String]) -> Result<(), String> {
             },
             r.inline_pk_plus_sig_bytes,
             r.min_chunked_txs_for_pk_plus_sig,
+            r.encoded_recovery_chunks,
         );
     }
+    println!(
+        "\nNote: Raw Lower Bound = ceil((PK + Sig) / 1,012 B); Encoded Chunks = ceil((113 B auth header + PK + Sig) / 970 B) with 42 B per-chunk wire headers."
+    );
     Ok(())
 }
 

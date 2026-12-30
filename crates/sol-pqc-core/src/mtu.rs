@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
+use crate::chunk::{encoded_recovery_chunk_count, framed_recovery_payload_bytes};
 use crate::error::SolPqcError;
 use crate::scheme::{PqcScheme, generate_keypair, sign, verify};
 
@@ -33,7 +34,14 @@ pub struct MtuAnalysisRow {
     pub inline_sig_only_fits_single_tx: bool,
     pub inline_pk_plus_sig_bytes: usize,
     pub inline_pk_plus_sig_fits_single_tx: bool,
+    /// Theoretical lower bound for raw `PK + Sig` bytes divided by `AVAILABLE_PAYLOAD_BUDGET_BYTES`
+    /// (`1,012 B`), excluding authorization metadata and per-chunk headers.
     pub min_chunked_txs_for_pk_plus_sig: usize,
+    /// Canonical binary recovery payload size (`113 B` fixed authorization fields + `PK + Sig`).
+    pub framed_recovery_payload_bytes: usize,
+    /// Exact wire chunk count produced by `chunk::encode_recovery_chunks` after accounting for
+    /// the `113 B` binary authorization header and `42 B` per-chunk header (`970 B` data/chunk).
+    pub encoded_recovery_chunks: usize,
 }
 
 /// Live local latency + MTU benchmark row.
@@ -53,6 +61,8 @@ pub fn analyze_mtu(scheme: PqcScheme) -> MtuAnalysisRow {
     let pre_reg = TYPICAL_ENVELOPE_OVERHEAD_BYTES + COMMITMENT_INSTRUCTION_BYTES;
     let combined = pk + sig;
     let min_chunks = combined.div_ceil(AVAILABLE_PAYLOAD_BUDGET_BYTES);
+    let framed_bytes = framed_recovery_payload_bytes(scheme);
+    let encoded_chunks = encoded_recovery_chunk_count(scheme);
 
     MtuAnalysisRow {
         scheme,
@@ -65,6 +75,8 @@ pub fn analyze_mtu(scheme: PqcScheme) -> MtuAnalysisRow {
         inline_pk_plus_sig_bytes: combined,
         inline_pk_plus_sig_fits_single_tx: combined <= AVAILABLE_PAYLOAD_BUDGET_BYTES,
         min_chunked_txs_for_pk_plus_sig: min_chunks,
+        framed_recovery_payload_bytes: framed_bytes,
+        encoded_recovery_chunks: encoded_chunks,
     }
 }
 
@@ -150,5 +162,33 @@ mod tests {
         assert!(!mldsa44.inline_sig_only_fits_single_tx);
         assert!(!mldsa44.inline_pk_plus_sig_fits_single_tx);
         assert!(mldsa44.min_chunked_txs_for_pk_plus_sig >= 4);
+    }
+
+    #[test]
+    fn mtu_report_distinguishes_raw_lower_bound_from_framed_chunks() {
+        let slh = analyze_mtu(PqcScheme::SlhDsaSha2128s);
+        // Raw PK (32) + Sig (7856) = 7888 B -> ceil(7888 / 1012) = 8 theoretical raw chunks
+        assert_eq!(slh.min_chunked_txs_for_pk_plus_sig, 8);
+        // Framed payload = 113 + 7888 = 8001 B -> ceil(8001 / 970) = 9 actual wire chunks
+        assert_eq!(slh.framed_recovery_payload_bytes, 8_001);
+        assert_eq!(slh.encoded_recovery_chunks, 9);
+
+        // Verify exact match against real chunk encoder for all fast schemes
+        let src = crate::address::SolanaClassicKeypair::generate().pubkey();
+        let dst = crate::address::SolanaClassicKeypair::generate().pubkey();
+        for scheme in [PqcScheme::FnDsa512, PqcScheme::MlDsa44, PqcScheme::MlDsa65] {
+            let row = analyze_mtu(scheme);
+            let kp = generate_keypair(scheme).unwrap();
+            let auth = crate::recovery::RecoveryAuthorization::create_signed(
+                src,
+                dst,
+                42,
+                &kp.public_key,
+                &kp.secret_key,
+            )
+            .unwrap();
+            let chunks = crate::chunk::encode_recovery_chunks(&auth).unwrap();
+            assert_eq!(row.encoded_recovery_chunks, chunks.len());
+        }
     }
 }

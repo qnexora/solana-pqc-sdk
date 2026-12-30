@@ -36,7 +36,24 @@ pub const CHUNK_SESSION_DOMAIN: &[u8] = b"QNexora-Solana-PQC-ChunkSession-v1";
 /// Maximum chunks permitted in a single recovery session (caps memory allocation).
 pub const MAX_CHUNKS_PER_SESSION: u16 = 32;
 
-const FIXED_BINARY_AUTH_HEADER_LEN: usize = 1 + 32 + 32 + 8 + 32 + 4 + 4;
+/// Fixed binary header size of a serialized [`RecoveryAuthorization`] payload:
+/// `scheme_tag(1) + source(32) + destination(32) + slot_or_nonce(8) + commitment(32) + pk_len(4) + sig_len(4)`.
+pub const FIXED_BINARY_AUTH_HEADER_LEN: usize = 1 + 32 + 32 + 8 + 32 + 4 + 4;
+
+/// Exact canonical binary payload length (`113 B` fixed fields + public key + signature)
+/// for a [`RecoveryAuthorization`] of the given scheme.
+#[must_use]
+pub fn framed_recovery_payload_bytes(scheme: PqcScheme) -> usize {
+    FIXED_BINARY_AUTH_HEADER_LEN + scheme.public_key_bytes() + scheme.signature_bytes()
+}
+
+/// Exact number of 1,232-byte MTU chunks produced by [`encode_recovery_chunks`] for the
+/// given scheme, accounting for both the `113 B` binary authorization header and the
+/// `42 B` per-chunk framing header (`970 B` usable payload per chunk).
+#[must_use]
+pub fn encoded_recovery_chunk_count(scheme: PqcScheme) -> usize {
+    framed_recovery_payload_bytes(scheme).div_ceil(MAX_CHUNK_DATA_BYTES)
+}
 
 fn scheme_from_tag(tag: u8) -> Result<PqcScheme, SolPqcError> {
     match tag {

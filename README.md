@@ -14,12 +14,14 @@ Pure-Rust (`#![deny(unsafe_code)]`) and WebAssembly (`wasm-bindgen`) open-source
 
 Solana transactions are bounded by a **1,232-byte IPv6 MTU packet limit** (~1,012 bytes of usable instruction payload after signatures, header, blockhash, and account keys). Empirical measurements from `sol-pqc-cli mtu-report`:
 
-| PQC Scheme | Standard | Public Key | Signature | 32B On-Chain Commitment Tx | Sig Fits 1 Tx? | Inline PK + Sig | Min Chunked Txs |
-| :--- | :--- | ---: | ---: | :---: | :---: | ---: | ---: |
-| `fn-dsa-512` | FIPS 206 draft (Falcon-512) | `897 B` | `666 B` | `254 B` (fits) | **Yes** | `1,563 B` | `2` |
-| `ml-dsa-44` | FIPS 204 (Level 2) | `1,312 B` | `2,420 B` | `254 B` (fits) | No | `3,732 B` | `4` |
-| `ml-dsa-65` | FIPS 204 (Level 3) | `1,952 B` | `3,309 B` | `254 B` (fits) | No | `5,261 B` | `6` |
-| `slh-dsa-sha2-128s` | FIPS 205 (Hash-Based) | `32 B` | `7,856 B` | `254 B` (fits) | No | `7,888 B` | `8` |
+| PQC Scheme | Standard | Public Key | Signature | 32B On-Chain Commitment Tx | Sig Fits 1 Tx? | Inline PK + Sig | Raw Lower Bound | Encoded Chunks |
+| :--- | :--- | ---: | ---: | :---: | :---: | ---: | ---: | ---: |
+| `fn-dsa-512` | FIPS 206 draft (Falcon-512) | `897 B` | `666 B` | `254 B` (fits) | **Yes** | `1,563 B` | `2` | `2` |
+| `ml-dsa-44` | FIPS 204 (Level 2) | `1,312 B` | `2,420 B` | `254 B` (fits) | No | `3,732 B` | `4` | `4` |
+| `ml-dsa-65` | FIPS 204 (Level 3) | `1,952 B` | `3,309 B` | `254 B` (fits) | No | `5,261 B` | `6` | `6` |
+| `slh-dsa-sha2-128s` | FIPS 205 (Hash-Based) | `32 B` | `7,856 B` | `254 B` (fits) | No | `7,888 B` | `8` | `9` |
+
+*(Raw Lower Bound = `ceil((PK + Sig) / 1,012 B)` excluding framing; Encoded Chunks = `ceil((113 B binary auth header + PK + Sig) / 970 B)` including the 42 B per-chunk wire header used by `sol-pqc-core::chunk`.)*
 
 **Architectural takeaway:** Pre-registering a **32-byte SHA-256 commitment** (`PqcBackupCommitment`) fits effortlessly inside a single 254-byte Solana transaction for every NIST PQC algorithm, while full-key/signature reveal during emergency recovery requires either compact `FN-DSA-512` (pre-stored public key + 666 B signature) or multi-transaction / account-backed chunked verification for `ML-DSA` and `SLH-DSA`.
 
@@ -30,8 +32,8 @@ Solana transactions are bounded by a **1,232-byte IPv6 MTU packet limit** (~1,01
 | Crate | Purpose |
 | :--- | :--- |
 | `crates/sol-pqc-core` | Solana Base58 / Ed25519 address codec, NIST PQC schemes (`FN-DSA-512`, `ML-DSA-44`, `ML-DSA-65`, `SLH-DSA-SHA2-128s`), 32-byte `PqcBackupCommitment`, domain-separated `RecoveryAuthorization`, Argon2id+AES-256-GCM encrypted backup vault, and 1,232-byte MTU analyzer |
-| `crates/sol-pqc-wasm` | `wasm-bindgen` exports (`validate_solana_address`, `generate_pqc_backup_json`, `sign_recovery_json`, `verify_recovery_json`, `mtu_budget_json`) for browser/Node Solana wallets |
-| `crates/sol-pqc-cli` | Offline zero-network CLI (`keygen`, `verify-commitment`, `demo-recovery`, `mtu-report`, `benchmark`) |
+| `crates/sol-pqc-wasm` | `wasm-bindgen` exports (`validate_solana_address`, `generate_pqc_backup_json`, `sign_recovery_json`, `verify_recovery_json`, `chunk_recovery_json`, `mtu_budget_json`) for browser/Node Solana wallets |
+| `crates/sol-pqc-cli` | Offline zero-network CLI (`keygen`, `verify-commitment`, `demo-recovery`, `chunk-demo`, `mtu-report`, `benchmark`) |
 
 ---
 
